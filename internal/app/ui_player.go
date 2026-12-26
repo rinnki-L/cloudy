@@ -638,7 +638,10 @@ func (a *app) playerBarIn(liquid, floats bool) {
 			bar.Style(style.Background(pal.pane), style.BorderWidth(0.5), style.BorderColor(style.LightDark(style.RGBA(0, 0, 0, 0.12), white.Alpha(0.12))))
 		}
 	} else {
-		bar.Style(style.PaddingX(20))
+		// Along the foot, the bar still covers the page: its blank room
+		// takes the pointer too, as panes do, so no press reaches the song
+		// rows under it (#781).
+		covers(bar).Style(style.PaddingX(20))
 	}
 	fore := ui.LiveOpacity(now(a.npFore))
 	side := func(need func(barRoom) float32) style.Attr {
