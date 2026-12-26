@@ -13,10 +13,11 @@ import (
 )
 
 // The mini window's panel: a window of its own beside it, as the desktop
-// lyrics' more panel is, opened by the gear at its top right (or a right
-// click on it). It holds what the mini window is (kept on the desktop,
-// its record turning) and the queue, to play another song of it (#204,
-// #205): the mini window itself has no room for them.
+// lyrics' more panel is, opened by the queue button at its top right (or a
+// right click on it). It holds the queue, to play another song of it (#205):
+// the mini window itself has no room for it, and what the window is (kept
+// on the desktop, its record turning, its buttons) is set in the settings'
+// 迷你窗 page (#696).
 
 const (
 	miniMoreW, miniMoreH = 300, 452
@@ -37,8 +38,8 @@ func (a *app) toggleMiniMore() {
 		a.closeMiniMore()
 		return
 	}
-	// The press on the gear closed it, as one outside it: not opened
-	// again by the click it ends in.
+	// The press on the queue button closed it, as one outside it: not
+	// opened again by the click it ends in.
 	if time.Since(m.shut) < 400*time.Millisecond {
 		return
 	}
@@ -58,7 +59,7 @@ func (a *app) openMiniMore() {
 		win = mygo.NewFlyout(mygo.FlyoutOptions{Tray: a.tray, Hidden: true, Focusable: true, Width: w, Height: h, Content: ui.View(a.miniMoreView)})
 	} else {
 		win = mygo.NewWindow(mygo.WindowOptions{
-			Title: mygo.App.Name() + " 迷你窗口设置", Panel: true, Hidden: true, Frameless: true, Transparent: true,
+			Title: mygo.App.Name() + " 待播清单", Panel: true, Hidden: true, Frameless: true, Transparent: true,
 			DisableShadow: true, DisableResize: true, AlwaysOnTop: true, SkipTaskbar: true,
 			Width: w, Height: h, Content: ui.View(a.miniMoreView),
 		})
@@ -140,38 +141,15 @@ func (a *app) closeMiniMore() {
 	}
 }
 
-// miniMoreSet saves a change from the panel and shows it on the mini window.
-func (a *app) miniMoreSet() {
-	a.settings.save()
-	a.applyMiniLayer()
-	if a.miniWin != nil {
-		a.mini.changed()
-	}
-	a.more.miniMore.live.changed()
-}
-
-// miniMoreView is the panel: its head, what the mini window is, and the
-// queue under it, which takes the room left.
+// miniMoreView is the panel: its head, and the queue under it, which takes
+// the room left.
 func (a *app) miniMoreView() {
 	l := newLive()
 	a.more.miniMore.live = l
-	st := &a.settings
-	lamp := func() s.Color { return a.pal.accent }
 	a.nFloatTheme(l, true)
 	a.nPane(l, deskMoreEdge, func() {
 		nPaneHead("迷你窗口", func() { a.post(a.closeMiniMore) })
 		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Padding(0, 14, 14, 14)).Children(func() {
-			nGroup("窗口", func() {
-				nToggle(l, "固定在桌面", nil, func() bool { return st.MiniDesk }, lamp, func() {
-					st.MiniDesk = !st.MiniDesk
-					a.miniMoreSet()
-				})
-				nRule()
-				nToggle(l, "唱片转动", nil, func() bool { return !st.MiniStill }, lamp, func() {
-					st.MiniStill = !st.MiniStill
-					a.miniMoreSet()
-				})
-			})
 			a.miniQueue(l)
 		})
 	})

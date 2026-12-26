@@ -313,8 +313,16 @@ type settings struct {
 	// MiniLocked holds the mini window where it is, at its size: no drag
 	// moves it, no edge resizes it (#196).
 	MiniLocked bool `json:"miniLocked,omitempty"`
-	// MiniStill keeps the mini window's record from turning (#204).
-	MiniStill bool `json:"miniStill,omitempty"`
+	// MiniStill keeps the mini window's record from turning on its own; the
+	// bar's 封面旋转 (BarSpin) stops both (#204, #696). Off is kept too.
+	MiniStill bool `json:"miniStill"`
+	// MiniHeart, MiniVolume, MiniLock and MiniQueue show the mini window's
+	// heart, its volume, its lock and its queue button. Shown by default,
+	// and kept even when off, as MiniStill is.
+	MiniHeart  bool `json:"miniHeart"`
+	MiniVolume bool `json:"miniVolume"`
+	MiniLock   bool `json:"miniLock"`
+	MiniQueue  bool `json:"miniQueue"`
 	// Smoke makes the progress bars comets trailing smoke as music plays,
 	// for a few percent of a core: the listener turns it on.
 	Smoke bool `json:"smoke"`
@@ -504,7 +512,7 @@ type settings struct {
 }
 
 func defaultSettings() settings {
-	return settings{UpdateChecks: true, BarSpin: true, GlobalKeys: true, NotchActivity: true, Quality: "exhigh", Appearance: "system", LiquidGlass: true, SidebarGlass: true, MainGlass: true, NpLight: true, GlowLevel: 0.5, GlassClear: 0.6, GlassBend: 0.3, GlassPanels: true, Volume: 0.8, Normalize: true, AppIcon: "dock-and-menubar", CacheMB: 2048, OtherCacheMB: 200, Captions: true, LyricTrans: true, LyricBlur: true, NpCalm: true, LyricBlurLevel: 0.5, MoreWords: true, LyricTilt: 0.5, LyricBounce: 0.5, DeskWords: true, DeskTrans: true, DeskNext: true}
+	return settings{UpdateChecks: true, BarSpin: true, GlobalKeys: true, NotchActivity: true, Quality: "exhigh", Appearance: "system", LiquidGlass: true, SidebarGlass: true, MainGlass: true, NpLight: true, GlowLevel: 0.5, GlassClear: 0.6, GlassBend: 0.3, GlassPanels: true, Volume: 0.8, Normalize: true, AppIcon: "dock-and-menubar", CacheMB: 2048, OtherCacheMB: 200, Captions: true, LyricTrans: true, LyricBlur: true, NpCalm: true, LyricBlurLevel: 0.5, MoreWords: true, LyricTilt: 0.5, LyricBounce: 0.5, DeskWords: true, DeskTrans: true, DeskNext: true, MiniHeart: true, MiniVolume: true, MiniLock: true, MiniQueue: true}
 }
 
 func (s settings) playerGlass() bool {

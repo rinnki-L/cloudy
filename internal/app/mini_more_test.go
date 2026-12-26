@@ -104,7 +104,8 @@ func miniDragSpot(tt *ui.Tester, w, h int) (ui.Point, bool) {
 	return ui.Point{}, false
 }
 
-// The record turns unless kept still, or motion is less (#204).
+// The record turns with 封面旋转, unless kept still on its own or motion is
+// less (#204, #696).
 func TestMiniSpins(t *testing.T) {
 	a := newTestApp()
 	a.settings = defaultSettings()
@@ -112,6 +113,11 @@ func TestMiniSpins(t *testing.T) {
 	if !a.miniSpins() {
 		t.Error("by default it does not turn")
 	}
+	a.settings.BarSpin = false
+	if a.miniSpins() {
+		t.Error("with 封面旋转 off, the mini window still turns")
+	}
+	a.settings.BarSpin = true
 	a.settings.MiniStill = true
 	if a.miniSpins() {
 		t.Error("kept still, it turns")
@@ -145,9 +151,34 @@ func TestMiniMoreSpot(t *testing.T) {
 	}
 }
 
-// The panel turns 固定在桌面 and the record's turning on and off, and lists
-// the queue: a click on a song plays it (#205), and what changes outside
-// the panel shows there at the next redraw.
+// 迷你窗's settings hide each of the mini window's buttons, and keeping
+// them on shows them as before (#696).
+func TestMiniButtonsShow(t *testing.T) {
+	a := newTestApp()
+	a.settings = defaultSettings()
+	a.pl.Cue([]music.Track{fixtureTrack(7, music.Track{Name: "宝船", Duration: 200000})})
+	tt := ui.NewTester(a.miniView, miniW, miniH)
+	defer tt.Close()
+	tt.Frame()
+	for _, label := range []string{"喜欢", "静音", "锁定位置和大小", "打开待播清单"} {
+		if _, ok := tt.Find(label); !ok {
+			t.Errorf("%s is not shown by default", label)
+		}
+	}
+	a.settings.MiniHeart, a.settings.MiniVolume = false, false
+	a.settings.MiniLock, a.settings.MiniQueue = false, false
+	a.mini.changed()
+	tt.Frame()
+	for _, label := range []string{"喜欢", "静音", "锁定位置和大小", "打开待播清单"} {
+		if _, ok := tt.Find(label); ok {
+			t.Errorf("%s is still shown after its setting went off", label)
+		}
+	}
+}
+
+// The panel lists the queue: a click on a song plays it (#205), and what
+// changes outside the panel shows there at the next redraw. The window's
+// own settings are in the settings' 迷你窗 page now (#696).
 func TestMiniMorePanel(t *testing.T) {
 	a := newTestApp()
 	a.settings = defaultSettings()
@@ -155,18 +186,6 @@ func TestMiniMorePanel(t *testing.T) {
 	tt := ui.NewTester(a.miniMoreView, miniMoreW+2*deskMoreEdge, miniMoreH+2*deskMoreEdge)
 	defer tt.Close()
 	tt.Advance(time.Second)
-	if err := tt.Click("固定在桌面"); err != nil {
-		t.Fatal(err)
-	}
-	if !a.settings.MiniDesk || !tt.Checked("固定在桌面") {
-		t.Error("固定在桌面 did not keep it on the desktop")
-	}
-	if err := tt.Click("唱片转动"); err != nil {
-		t.Fatal(err)
-	}
-	if !a.settings.MiniStill || tt.Checked("唱片转动") {
-		t.Error("唱片转动 off did not keep it still")
-	}
 	if !tt.HasText("待播清单 · 2 首") {
 		t.Error("no queue")
 	}

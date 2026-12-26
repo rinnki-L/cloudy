@@ -199,6 +199,12 @@ try {
   assert.equal((await state()).settings, true, "the swipe left Settings");
   console.log("Settings scroll and finger swipe verified");
 
+  // The mini window's settings are a page of their own (#696).
+  const miniCategory = r => r.nodes.find(n => n.label === "设置分类：迷你窗" && !n.offscreen);
+  await input("activate", { element: miniCategory(await until(() => readNodes("设置分类：迷你窗"), miniCategory, "mini window category not found")).id });
+  await until(() => readNodes("迷你窗示意图"), r => r.nodes.some(n => n.label === "迷你窗示意图"), "the mini window page showed no picture");
+  console.log("Mini window settings page verified");
+
   // The update channels, on Windows, where previews are made.
   if (process.platform === "win32") {
     const about = r => r.nodes.find(n => n.label === "设置分类：关于" && !n.offscreen);
@@ -418,13 +424,14 @@ try {
   await until(state, s => inWindow("mini")(s) && inWindow("main", false)(s), "mini window did not replace the main window");
   const mini = await tool("ui_inspect", { window: "mini", limit: 80 });
   assert.ok(mini.nodes.length > 0);
-  // Its gear opens its panel, a window of its own beside it (2026-12-01).
-  const miniGear = r => r.nodes.find(n => n.label === "迷你窗口设置" && n.role === "button");
-  const withGear = await until(() => tool("ui_inspect", { window: "mini", query: "迷你窗口设置", limit: 20 }), miniGear, "mini window has no gear");
-  await input("click", { window: "mini", element: miniGear(withGear).id });
+  // Its queue button opens its panel, a window of its own beside it
+  // (2026-12-01). The window's settings are in 设置's 迷你窗 page (#696).
+  const miniQueue = r => r.nodes.find(n => n.label === "打开待播清单" && n.role === "button");
+  const withQueue = await until(() => tool("ui_inspect", { window: "mini", query: "打开待播清单", limit: 20 }), miniQueue, "mini window has no queue button");
+  await input("click", { window: "mini", element: miniQueue(withQueue).id });
   await until(state, inWindow("mini-panel"), "mini window panel did not open");
-  const panel = await tool("ui_inspect", { window: "mini-panel", query: "固定在桌面", limit: 40 });
-  assert.ok(panel.nodes.some(n => n.label === "固定在桌面"), "mini window panel has no 固定在桌面");
+  const panel = await tool("ui_inspect", { window: "mini-panel", query: "待播清单", limit: 40 });
+  assert.ok(panel.nodes.some(n => n.label.startsWith("待播清单")), "mini window panel has no queue");
   await app("close_mini");
   await until(state, s => inWindow("main")(s) && !inWindow("mini")(s) && !inWindow("mini-panel")(s), "main window did not return from Mini mode");
   console.log("Mini and desktop lyrics windows verified");

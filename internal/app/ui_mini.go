@@ -61,6 +61,28 @@ func (a *app) miniSize() (int, int) {
 	return min(max(w, miniMinW), miniMaxW), min(max(h, miniMinH), miniMaxH)
 }
 
+// setMiniSize sets the mini window's size, kept within its range, and the
+// window there takes it at once.
+func (a *app) setMiniSize(w, h int) {
+	w, h = min(max(w, miniMinW), miniMaxW), min(max(h, miniMinH), miniMaxH)
+	a.settings.MiniW, a.settings.MiniH = w, h
+	if a.miniWin != nil {
+		b := a.miniWin.Bounds()
+		a.setMiniBounds(mygo.Rectangle{X: b.X, Y: b.Y, Width: w, Height: h})
+	}
+}
+
+// resetMiniSize gives the mini window the size it was at first.
+func (a *app) resetMiniSize() {
+	a.settings.MiniW, a.settings.MiniH = 0, 0
+	if a.miniWin != nil {
+		b := a.miniWin.Bounds()
+		a.setMiniBounds(mygo.Rectangle{X: b.X, Y: b.Y, Width: miniW, Height: miniH})
+	}
+	a.settings.save()
+	a.redraw()
+}
+
 // miniResize is a resize of the mini window under way: from which edges,
 // and where the window and the pointer were as it began. On Windows it
 // follows the pointer and the button over the whole screen, from a
@@ -254,7 +276,7 @@ func (a *app) miniView() {
 	}), func(now how) {
 		root := ui.Box().OnHover(v.over.Set).
 			// Its panel, from anywhere on it: a narrow strip has no room
-			// for the gear.
+			// for the queue button.
 			ContextMenu(noMenu).OnMenuPress(func(ui.Point) { miniRightClick(a) }).
 			OnScroll(func(ev ui.ScrollEvent) bool {
 				v.turned.touch()
@@ -406,15 +428,15 @@ func (v *miniView) ink(over, on func() bool) func() s.Color {
 }
 
 // back goes back to the main window, after the lock where lock says there is
-// room and the gear of its panel where gear does.
-func (v *miniView) back(over, lock, gear func() bool) {
+// room and the queue button where queue does, both as the listener shows them.
+func (v *miniView) back(over, lock, queue func() bool) {
 	a := v.a
 	size := s.Of(s.Width(26), s.Height(26))
-	ui.Show(lock, func() { v.lock(over) })
-	ui.Show(gear, func() {
+	ui.Show(from(v.l, func() bool { return lock() && a.settings.MiniLock }), func() { v.lock(over) })
+	ui.Show(from(v.l, func() bool { return queue() && a.settings.MiniQueue }), func() {
 		open := func() bool { return a.more.miniMore.win != nil }
-		a.nIconButton(just(iconSettings), just(float32(14)), v.ink(over, open), says("迷你窗口设置"), a.did(a.toggleMiniMore)).
-			Style(size).Tooltip("设置")
+		a.nIconButton(just(iconQueue), just(float32(14)), v.ink(over, open), says("打开待播清单"), a.did(a.toggleMiniMore)).
+			Style(size).Tooltip("待播清单")
 	})
 	a.nIconButton(just(iconExpand), just(float32(14)), v.ink(over, just(false)), says("回到主窗口"), a.did(a.closeMini)).
 		Style(size).Tooltip("回到主窗口")
@@ -464,7 +486,10 @@ func (v *miniView) controls(scale func() float32, extras func() bool) {
 	a.nIconButton(just(iconPrev), by(14), ink, says("上一首"), a.did(a.pl.Prev)).Style(size)
 	a.nPlayButton(v.l, by(18), ink).Style(size)
 	a.nIconButton(just(iconNext), by(14), ink, says("下一首"), a.did(a.pl.Next)).Style(size)
-	ui.Show(from(v.l, func() bool { tr := a.pl.Current(); return extras() && tr != nil && tr.LocalPath == "" }), func() {
+	ui.Show(from(v.l, func() bool {
+		tr := a.pl.Current()
+		return a.settings.MiniHeart && extras() && tr != nil && tr.LocalPath == ""
+	}), func() {
 		a.nLikeButton(v.l, a.pl.Current, by(14), ink, just(s.Hex("#ff3b43"))).Style(size)
 	})
 	ui.Show(extras, func() {
@@ -501,10 +526,11 @@ func (v *miniView) scrubber() ui.Element {
 
 // strip is the strip: everything in a row.
 func (v *miniView) strip() {
+	a := v.a
 	from := func(w float32) func() bool { return func() bool { return v.w() >= w } }
 	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, 12, 0, 10), s.Gap(10), s.Align(s.Center)).Children(func() {
 		v.cover(func() float32 { return v.h() - 20 }, false)
-		v.title(just(float32(13.5)), just(true))
+		v.title(just(float32(13.5)), func() bool { return a.settings.MiniVolume })
 		ui.Row().Style(s.Align(s.Center), s.Shrink(0)).Children(func() { v.controls(just(float32(1)), from(380)) })
 		ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Shrink(0)).Children(func() { v.back(v.over.Get, from(340), from(300)) })
 	})
@@ -514,17 +540,18 @@ func (v *miniView) strip() {
 
 // standard is the mini window as it always was.
 func (v *miniView) standard() {
+	a := v.a
 	yes := just(true)
 	ui.Row().Style(s.Position(s.Absolute), s.Top(12), s.Left(14), s.Right(12), s.Gap(13), s.Align(s.Start)).Children(func() {
 		v.cover(just(float32(miniDisc)), false)
 		ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 			ui.Row().Style(s.Gap(6), s.Align(s.Start)).Children(func() {
-				v.title(just(float32(14)), func() bool { return v.w() < 380 })
+				v.title(just(float32(14)), func() bool { return a.settings.MiniVolume && v.w() < 380 })
 				v.back(v.over.Get, yes, yes)
 			})
 			ui.Row().Style(s.Gap(2), s.Align(s.Center), s.Margin(3, 0, 0, -6)).Children(func() {
 				v.controls(just(float32(1)), func() bool { return v.w() >= 330 })
-				ui.Show(func() bool { return v.w() >= 380 }, func() {
+				ui.Show(from(v.l, func() bool { return v.w() >= 380 && a.settings.MiniVolume }), func() {
 					ui.Spacer()
 					v.volume(func() float32 { return min(128, v.w()-330) })
 				})
@@ -628,9 +655,10 @@ func (v *miniView) card() {
 // foot is the progress, and the volume beside it, wide wide, where there is
 // room.
 func (v *miniView) foot(room func() bool, wide float32) {
+	a := v.a
 	ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
 		v.scrubber().Style(s.Grow(1))
-		ui.Show(room, func() { v.volume(just(wide)) })
+		ui.Show(from(v.l, func() bool { return room() && a.settings.MiniVolume }), func() { v.volume(just(wide)) })
 	})
 }
 
@@ -749,6 +777,9 @@ func (a *app) sinkMini() {
 // lock locked, the panel open.
 var miniOnInk = s.Hex("#7cc4ff")
 
-// miniSpins reports whether the mini window's record turns: unless kept
-// still, as the bar's, with full motion.
-func (a *app) miniSpins() bool { return !a.settings.MiniStill && a.motion == motionFull }
+// miniSpins reports whether the mini window's record turns: with full
+// motion, when 封面旋转 turns the bar's cover and the mini window's, and
+// unless the mini window is kept still on its own (#204, #696).
+func (a *app) miniSpins() bool {
+	return a.settings.BarSpin && !a.settings.MiniStill && a.motion == motionFull
+}

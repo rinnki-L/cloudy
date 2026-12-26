@@ -578,8 +578,8 @@ func (a *app) settingsAppearancePage(k *settingsKit) {
 				})
 			}
 		})
-		k.row("封面旋转", "播放时播放栏里的封面像黑胶一样转动", func() {
-			k.toggle("bar-spin", "播放栏封面旋转", &s.BarSpin, false, a.leavePowerSaver)
+		k.row("封面旋转", "播放时播放栏和迷你窗里的封面像黑胶一样转动；关掉两处都停住，迷你窗也可单独停住", func() {
+			k.toggle("bar-spin", "封面旋转", &s.BarSpin, false, a.leavePowerSaver)
 		})
 		k.row("省电模式", "一键关闭玻璃、封面旋转、微光和动态背景；再关一次恢复原样", func() {
 			settingSwitch(func() bool { return s.PowerSaver }, func() {
