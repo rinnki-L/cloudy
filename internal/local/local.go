@@ -208,8 +208,9 @@ func infer(s *Song) {
 }
 
 // trimTrackNumber drops a number at the front of a file's name, as
-// "01 - " or "01. ", which says where it sits in an album rather than what
-// it is.
+// "01 - ", "01. " or "01_ ", which says where it sits in an album rather
+// than what it is. A number joined to the name, as "02-糖分超标", is part
+// of the name and stays.
 func trimTrackNumber(name string) string {
 	i := 0
 	for i < len(name) && i < 3 && name[i] >= '0' && name[i] <= '9' {
@@ -219,15 +220,15 @@ func trimTrackNumber(name string) string {
 		return name
 	}
 	rest := name[i:]
-	if !strings.HasPrefix(rest, ".") && !strings.HasPrefix(rest, "-") &&
-		!strings.HasPrefix(rest, "_") && !strings.HasPrefix(rest, " - ") {
-		return name
+	for _, sep := range []string{" - ", ". ", "_ "} {
+		if after, ok := strings.CutPrefix(rest, sep); ok {
+			if after = strings.TrimSpace(after); after != "" {
+				return after
+			}
+			return name
+		}
 	}
-	rest = strings.TrimLeft(rest, " ._-")
-	if rest == "" {
-		return name
-	}
-	return strings.TrimSpace(rest)
+	return name
 }
 
 // readMP3 reads what an ID3v2 tag, or else an ID3v1 one, says of the song,
