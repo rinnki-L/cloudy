@@ -106,4 +106,6 @@ type settingsView struct {
 	soundSource  int                    // the source whose quality shows there
 	lyricPlace   lyricPlace             // whose lyrics 歌词 sets
 	desk         deskAt                 // where Cloudy is on the desktop 系统 draws
+	miniArt      ui.Rect                // where 迷你窗's picture drew the window
+	miniScale    float32                // and how many times smaller than it
 }

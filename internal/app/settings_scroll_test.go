@@ -43,7 +43,7 @@ func TestSettingsScrollKeepsDirectText(t *testing.T) {
 		t.Fatalf("scrolled viewport text was flattened into an image: direct glyphs=%d", direct)
 	}
 	before := a.settings.BarSpin
-	if err := tt.Click("播放栏封面旋转"); err != nil {
+	if err := tt.Click("封面旋转"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

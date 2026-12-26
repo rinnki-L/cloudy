@@ -25,6 +25,7 @@ const (
 	settingsNowPlaying
 	settingsLyrics
 	settingsAppearance
+	settingsMini
 	settingsHome
 	settingsStorage
 	settingsShortcuts
@@ -47,6 +48,7 @@ var settingsCategories = [...]struct {
 	{"播放页", false, iconSparkles},
 	{"歌词", false, iconLyrics},
 	{"外观", true, iconSun},
+	{"迷你窗", false, iconMiniWin},
 	{"首页与侧栏", false, iconHome},
 	{"下载与缓存", true, iconDownload},
 	{"快捷键", false, iconKeyboard},
@@ -916,6 +918,8 @@ func (a *app) settingsPage(k *settingsKit, category settingsCategory) {
 		a.settingsLyricsPage(k)
 	case settingsAppearance:
 		a.settingsAppearancePage(k)
+	case settingsMini:
+		a.settingsMiniPage(k)
 	case settingsHome:
 		a.settingsHomePage(k)
 	case settingsStorage:
