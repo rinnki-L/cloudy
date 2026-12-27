@@ -731,19 +731,25 @@ func (a *app) npControls(v *npView) []ui.Element {
 		// The times by the progress turn over on their own, not only as
 		// the next line of the lyrics comes or the pointer moves (#602).
 		ticks := a.nTicks(here(), true)
+		// The times take a half each, so that the quality's badge between
+		// them keeps the progress's middle as either time changes width:
+		// as the seconds turned, it moved with them, and the glyphs of its
+		// label hopped from one pixel grid to another (#639).
 		ui.Row().Style(s.Height(16), s.Align(s.Center)).Children(func() {
-			ui.Text(func() string { ticks(); return clock(pl.Position()) }).Style(digits)
-			ui.Spacer()
+			ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0)).Children(func() {
+				ui.Text(func() string { ticks(); return clock(pl.Position()) }).Style(digits)
+			})
 			// An episode's speed, where a song shows its quality.
 			when(func() bool { return v.tr().IsEpisode() }, a.speedButton, a.qualityBadge)
-			ui.Spacer()
-			ui.Text(func() string {
-				ticks()
-				if pl.Loading() {
-					return "正在缓冲…"
-				}
-				return "-" + clock(pl.Duration()-pl.Position())
-			}).Style(digits)
+			ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Justify(s.End)).Children(func() {
+				ui.Text(func() string {
+					ticks()
+					if pl.Loading() {
+						return "正在缓冲…"
+					}
+					return "-" + clock(pl.Duration()-pl.Position())
+				}).Style(digits)
+			})
 		})
 	})
 	// Calm, the controls fold up, play too: what plays is all
