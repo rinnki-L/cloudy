@@ -135,7 +135,7 @@ func (a *app) drawScrub(p painter, r ui.Rect, st *scrubState, k scrubLook) {
 	} else if knob > 0.01 {
 		d := 12 * knob
 		p.Shadow(ui.Rect{X: head - d/2, Y: r.Y + (r.H-d)/2, W: d, H: d}, d/2, 0, 1, 3, 0, style.RGBA(0, 0, 0, 0.3))
-		p.Fill(ui.Rect{X: head - d/2, Y: r.Y + (r.H-d)/2, W: d, H: d}, solid(fill), d/2)
+		fillCircle(p, head, cy, d/2, solid(fill))
 	}
 	if pressed || st.active {
 		// Dragged, the time it would go to, to a tenth of a second,
@@ -248,6 +248,17 @@ func drawScrubTime(p painter, r ui.Rect, x, top float32, at float64) {
 // through it.
 func solid(c style.Color) style.Color { return style.RGB(c.R, c.G, c.B) }
 
+// fillCircle paints a disc of radius r at (cx, cy). A rounded box's corners
+// snap to whole pixels while the radius given them stays in DIPs, so a dot
+// only a few points wide grew flat sides, and changed them as it moved: the
+// stage's playhead wobbled between a circle and a square (#641). A path is
+// flattened at the screen's scale, so it keeps its shape between pixels.
+func fillCircle(p painter, cx, cy, r float32, c style.Color) {
+	var disc ui.Path
+	disc.Circle(cx, cy, r)
+	p.FillPath(&disc, c)
+}
+
 // drawStreak draws what has played, as music plays: a streak of light,
 // brightest at its head, with the smoke of the head and its glow, swelling
 // with the bass.
@@ -256,9 +267,11 @@ func drawStreak(p painter, played ui.Rect, head, cy, thick, bass float32, fill, 
 		From: fill.Mix(smoke, smoking).Alpha(0.3), To: fill.Mix(smoke, 0.8*smoking)}, thick/2)
 	drawSmoke(p, head, cy, p.Now(), bass, smoke, smoking)
 	glow := 9 + 8*bass
-	p.Shadow(ui.Rect{X: head, Y: cy}, 0, 0, 0, glow, 2.5+2.5*bass, smoke.Alpha(0.95*smoking))
+	// A box of its own, round: a box with no size gives a square glow,
+	// whose corners made the playhead look square as it swelled.
+	p.Shadow(ui.Rect{X: head - 0.5, Y: cy - 0.5, W: 1, H: 1}, 0.5, 0, 0, glow, 2.5+2.5*bass, smoke.Alpha(0.95*smoking))
 	core := thick * (1 + 0.25*bass)
-	p.Fill(ui.Rect{X: head - core/2, Y: cy - core/2, W: core, H: core}, white.Mix(smoke, 0.15).Alpha(smoking), core/2)
+	fillCircle(p, head, cy, core/2, white.Mix(smoke, 0.15).Alpha(smoking))
 }
 
 // Smoke from the playhead: wisps shed one after another, each drifting
