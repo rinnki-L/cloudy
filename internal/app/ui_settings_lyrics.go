@@ -150,11 +150,21 @@ func (a *app) deskSample(look deskLook) {
 		return
 	}
 	ui.Column().Style(style.Padding(9, 22), style.Gap(2), style.Align(style.Center)).Children(func() {
-		ui.Row().Children(func() {
-			edged(sampleSung, size, 700, look.sung, look.edge)
-			edged(sampleRest, size, 700, rest, look.edge)
+		ui.Row().Style(style.Gap(14), style.Align(style.Center)).Children(func() {
+			ui.Row().Children(func() {
+				edged(sampleSung, size, 700, look.sung, look.edge)
+				edged(sampleRest, size, 700, rest, look.edge)
+			})
+			if s.DeskSplit {
+				edged("Turn the evening wind down", 12, 500, look.second, look.edge)
+			}
 		})
-		edged("Turn the evening wind down", 12, 500, look.second, look.edge)
+		if !s.DeskSplit {
+			edged("Turn the evening wind down", 12, 500, look.second, look.edge)
+		}
+		if s.DeskNextTrans {
+			edged("And the street lamps sing first", 11, 500, look.second, look.edge)
+		}
 	})
 }
 
@@ -162,7 +172,7 @@ func (a *app) deskSample(look deskLook) {
 func (a *app) lyricPicture(k *settingsKit) {
 	ink, s, sv := k.ink, &a.settings, &a.settingsView
 	by(func() string {
-		return fmt.Sprint(s.DeskStyle, s.DeskScale, s.DeskWords, s.DeskVertical, s.TaskbarLyricsSide, a.pal.dark, a.pal.accent)
+		return fmt.Sprint(s.DeskStyle, s.DeskScale, s.DeskWords, s.DeskVertical, s.DeskSplit, s.DeskNextTrans, s.TaskbarLyricsSide, s.TaskbarLyricsSpot, a.pal.dark, a.pal.accent)
 	}, func(string) {
 		windows := runtime.GOOS == "windows"
 		place := func(at lyricPlace, label string, radius float32) ui.Element {
@@ -227,7 +237,7 @@ func (a *app) lyricPicture(k *settingsKit) {
 			ui.Text(time.Now().Format("15:04")).Style(style.FontSize(12)).Style(style.FontFeatures("tnum")).Style(style.TextColor(style.Hex("#d9d8e2"))).Style(style.Position(style.Absolute)).Style(style.Right(14)).Style(style.Bottom(11))
 			if tbSupported {
 				tb := shown(place(lyricsTaskbar, "任务栏", 8), &s.TaskbarLyrics).Style(style.Bottom(4)).Style(style.Width(190)).Style(style.Height(32)).Style(style.Background(style.Hex("#302e42")))
-				if s.TaskbarLyricsSide == "right" {
+				if s.TaskbarLyricsSide == "right" || s.TaskbarLyricsSide == "custom" && s.TaskbarLyricsSpot.At > 0.5 {
 					tb.Style(style.Right(58))
 				} else {
 					tb.Style(style.Left(12))
@@ -370,6 +380,8 @@ func (a *app) deskLyricRows(k *settingsKit) {
 	all := []onOff{
 		{"desk-lock", "锁定", "锁定桌面歌词", "鼠标穿过歌词，不挡住下面的内容", &s.DeskLock, a.applyDeskLyrics},
 		{"desk-vertical", "竖排", "竖排桌面歌词", "歌词竖着排列，一字一行，翻译在左侧", &vertical, func() { a.setDeskVertical(vertical) }},
+		{"desk-split", "左右分离", "桌面歌词左右分离", "横排时译文显示在原文右侧，长句各自收好；竖排不受影响", &s.DeskSplit, a.fitDeskSize},
+		{"desk-next-trans", "有译文时预告下一句", "桌面歌词有译文时也预告下一句", "左右分离时自动预告；上下排列时打开它，有翻译也预告下一句", &s.DeskNextTrans, a.fitDeskSize},
 		{"desk-words", "整行亮起", "桌面歌词整行亮起", "打开后当前这一句整句一起亮起；关闭时唱到哪里亮到哪里（逐字）", &whole, func() { s.DeskWords = !whole }},
 		{"desk-hide-stopped", "停止播放时隐藏", "停止播放时隐藏桌面歌词", "暂停或停止后自动隐藏，继续播放时再出现", &s.DeskHideStopped, nil},
 	}
@@ -412,14 +424,10 @@ func (a *app) deskStyleRow(k *settingsKit) {
 // taskbarLyricRows set the taskbar's.
 func (a *app) taskbarLyricRows(k *settingsKit) {
 	s := &a.settings
-	k.row("位置", "自动：任务栏居中时放在开始按钮左边，靠左时放在托盘旁边", func() {
-		sides := []string{"", "left", "right"}
-		k.pickIndex("taskbar-lyrics-side", "任务栏歌词位置", func() int { return max(0, slices.Index(sides, s.TaskbarLyricsSide)) }, func(i int) {
-			s.TaskbarLyricsSide = sides[i]
-			a.tb.placed = tbRect{}
-			a.placeTaskbarLyrics()
-			a.changed()
-		}, "自动", "左侧", "右侧")
+	k.row("位置", "按住任务栏上的封面或歌词左右拖，可以停在任何一段空位里，靠近两头会贴住。自动：先放在应用图标左边，那里放不下就放到托盘旁边", func() {
+		sides, names := []string{"", "left", "right", "custom"}, []string{"自动", "左侧", "右侧", "自定义"}
+		k.choose("taskbar-lyrics-side", "任务栏歌词位置", func() string { return names[max(0, slices.Index(sides, s.TaskbarLyricsSide))] }, names,
+			func(i int) { a.setTaskbarSide(sides[i]) })
 	})
 }
 
