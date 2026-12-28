@@ -42,12 +42,14 @@ const sampleSung, sampleRest = "把晚风", "调小一点"
 func (a *app) previewLines(size float32) ui.Element {
 	s := &a.settings
 	type lines struct {
-		scale, glow  float64
-		light, whole bool
-		font         string
+		scale, glow, spacing float64
+		light, whole         bool
+		font                 string
 	}
 	return ui.Column().Style(style.MinWidth(0), style.Justify(style.Center)).Children(func() {
-		by(func() lines { return lines{s.LyricScale, s.GlowLevel, s.NpLight, s.NpWholeLines, a.lyricFamily()} }, func(lines) { a.previewLyricLines(size) })
+		by(func() lines {
+			return lines{s.LyricScale, s.GlowLevel, s.LyricLineSpacing, s.NpLight, s.NpWholeLines, a.lyricFamily()}
+		}, func(lines) { a.previewLyricLines(size) })
 	})
 }
 
@@ -56,7 +58,7 @@ func (a *app) previewLyricLines(size float32) ui.Element {
 	if s.LyricScale > 0 {
 		size *= float32(s.LyricScale)
 	}
-	lines := ui.Column().Style(style.MinWidth(0)).Style(style.Gap(size * 0.42)).Style(style.Align(style.Start)).Style(style.Justify(style.Center)).Style(style.Font(a.lyricFamily()))
+	lines := ui.Column().Style(style.MinWidth(0)).Style(style.Gap(size * 0.42 * a.lyricLineSpacing())).Style(style.Align(style.Start)).Style(style.Justify(style.Center)).Style(style.Font(a.lyricFamily()))
 	// Their arc is Now Playing's (placeLine), the line sung at its
 	// rightmost.
 	tilt := eased(func() float32 { return b2f(s.LyricPerspective) * 2 * clamp01(float32(s.LyricTilt)) }, ui.Animation{Duration: deskMove})
@@ -162,7 +164,7 @@ func (a *app) deskSample(look deskLook) {
 func (a *app) lyricPicture(k *settingsKit) {
 	ink, s, sv := k.ink, &a.settings, &a.settingsView
 	by(func() string {
-		return fmt.Sprint(s.DeskStyle, s.DeskScale, s.DeskWords, s.DeskVertical, s.TaskbarLyricsSide, a.pal.dark, a.pal.accent)
+		return fmt.Sprint(s.DeskStyle, s.DeskScale, s.DeskWords, s.DeskVertical, s.TaskbarLyricsSide, s.TaskbarLyricsSpot, a.pal.dark, a.pal.accent)
 	}, func(string) {
 		windows := runtime.GOOS == "windows"
 		place := func(at lyricPlace, label string, radius float32) ui.Element {
@@ -227,7 +229,7 @@ func (a *app) lyricPicture(k *settingsKit) {
 			ui.Text(time.Now().Format("15:04")).Style(style.FontSize(12)).Style(style.FontFeatures("tnum")).Style(style.TextColor(style.Hex("#d9d8e2"))).Style(style.Position(style.Absolute)).Style(style.Right(14)).Style(style.Bottom(11))
 			if tbSupported {
 				tb := shown(place(lyricsTaskbar, "任务栏", 8), &s.TaskbarLyrics).Style(style.Bottom(4)).Style(style.Width(190)).Style(style.Height(32)).Style(style.Background(style.Hex("#302e42")))
-				if s.TaskbarLyricsSide == "right" {
+				if s.TaskbarLyricsSide == "right" || s.TaskbarLyricsSide == "custom" && s.TaskbarLyricsSpot.At > 0.5 {
 					tb.Style(style.Right(58))
 				} else {
 					tb.Style(style.Left(12))
@@ -333,10 +335,10 @@ func (a *app) nowPlayingLyricRows(k *settingsKit) {
 		}, "滚动", "透视")
 	})
 	k.sub("倾斜度", "0% 为直上直下", s.LyricPerspective, func() {
-		a.settingSlider("倾斜度", &s.LyricTilt, s.LyricPerspective, k.ink)
+		a.settingSlider("倾斜度", &s.LyricTilt, 0.5, s.LyricPerspective, k.ink)
 	})
 	k.sub("回弹强度", "0% 为平滑滚动", s.LyricPerspective, func() {
-		a.settingSlider("回弹强度", &s.LyricBounce, s.LyricPerspective, k.ink)
+		a.settingSlider("回弹强度", &s.LyricBounce, 0.5, s.LyricPerspective, k.ink)
 	})
 	k.row("歌词字号", "鼠标移到播放页也能调", func() {
 		labels, values := scaleChoices(70, 160)
@@ -345,13 +347,83 @@ func (a *app) nowPlayingLyricRows(k *settingsKit) {
 			a.changed()
 		})
 	})
+	k.row("歌词行距", "100% 为默认，越大两句歌词之间越开；点百分比恢复默认", func() {
+		a.lyricLineSpacingSlider(k.ink)
+	})
 	k.switches("np-lyrics",
 		onOff{"np-words", "整行亮起", "整行亮起", "打开后当前这一行整行一起亮起；关闭时跟唱高亮，唱到哪里亮到哪里（逐字）", &s.NpWholeLines, nil},
 		onOff{"lyric-blur", "模糊其余歌词", "模糊其余歌词", "离正在唱的一句越远越模糊", &s.LyricBlur, nil})
 	// Only while some lyrics blur: the perspective ones always do.
 	blurs := s.LyricBlur || s.LyricPerspective
 	k.sub("模糊强度", "", blurs, func() {
-		a.settingSlider("模糊强度", &s.LyricBlurLevel, blurs, k.ink)
+		a.settingSlider("模糊强度", &s.LyricBlurLevel, 0.5, blurs, k.ink)
+	})
+}
+
+// lyricLineSpacingSlider sets how far apart Now Playing's lyric lines are
+// set, from npLineSpacingMin to npLineSpacingMax; its percentage puts them
+// back to 100%.
+func (a *app) lyricLineSpacingSlider(ink paneInk) {
+	s := &a.settings
+	current := func() float64 {
+		v := s.LyricLineSpacing
+		if v <= 0 {
+			v = 1
+		}
+		return min(max(v, npLineSpacingMin), npLineSpacingMax)
+	}
+	position := func() float64 { return (current() - npLineSpacingMin) / (npLineSpacingMax - npLineSpacingMin) }
+	ui.Row().Style(style.Gap(10)).Style(style.Align(style.Center)).Children(func() {
+		value := ui.NewSignal(position())
+		follow(position, func(v, _ float64) { value.Set(v) })
+		slider := ui.SliderBase(value, 0, 1).Step(.01).FocusRing(false).Label("歌词行距").Style(style.Width(200), style.Height(22))
+		held, hot := pressing(slider), hovering(slider)
+		dirty := false
+		save := func() {
+			if dirty {
+				dirty = false
+				a.settings.save()
+			}
+		}
+		slider.OnChange(func() {
+			s.LyricLineSpacing = math.Round((npLineSpacingMin+value.Peek()*(npLineSpacingMax-npLineSpacingMin))*100) / 100
+			dirty = true
+			if !held.Peek() {
+				save()
+			}
+			a.redraw()
+		})
+		ui.Watch(held.Get, func(down, _ bool) {
+			if !down {
+				save()
+			}
+		})
+		ui.OnCleanup(save)
+		width := eased(func() float32 {
+			if held.Get() || hot.Get() {
+				return 5
+			}
+			return 4
+		}, ui.Snappy)
+		redrawn(slider, func() { width.Get(); value.Get() })
+		slider.Draw(func(p *ui.Painter, r ui.Rect) {
+			thick, at, accent := width.Get(), float32(value.Get()), a.pal.accent
+			y := r.Y + (r.H-thick)/2
+			p.Fill(ui.Rect{X: r.X, Y: y, W: r.W, H: thick}, ink.press, thick/2)
+			p.Fill(ui.Rect{X: r.X, Y: y, W: max(thick, r.W*at), H: thick}, accent, thick/2)
+			const knob = 18
+			k := ui.Rect{X: r.X + (r.W-knob)*at, Y: r.Y + (r.H-knob)/2, W: knob, H: knob}
+			p.Shadow(k, knob/2, 0, 1, 4, 0, style.RGBA(0, 0, 0, 0.3))
+			p.Fill(k, white, knob/2)
+		})
+		reset := ui.ButtonBase().FocusRing(false).Label("恢复歌词行距").Tooltip("点击恢复默认 100%").Style(style.Width(38), style.Height(22)).Style(style.Justify(style.End)).Style(style.Background(style.Transparent)).Style(style.TextColor(ink.muted)).Style(style.Hover(style.TextColor(ink.text))).Style(turnColors)
+		reset.Children(func() {
+			ui.Text(now(func() string { return fmt.Sprintf("%d%%", int(math.Round(current()*100))) })).Style(style.FontSize(12)).Style(style.FontFeatures("tnum"))
+		})
+		reset.OnClick(func() {
+			s.LyricLineSpacing = 1
+			a.changed()
+		})
 	})
 }
 
@@ -412,14 +484,10 @@ func (a *app) deskStyleRow(k *settingsKit) {
 // taskbarLyricRows set the taskbar's.
 func (a *app) taskbarLyricRows(k *settingsKit) {
 	s := &a.settings
-	k.row("位置", "自动：任务栏居中时放在开始按钮左边，靠左时放在托盘旁边", func() {
-		sides := []string{"", "left", "right"}
-		k.pickIndex("taskbar-lyrics-side", "任务栏歌词位置", func() int { return max(0, slices.Index(sides, s.TaskbarLyricsSide)) }, func(i int) {
-			s.TaskbarLyricsSide = sides[i]
-			a.tb.placed = tbRect{}
-			a.placeTaskbarLyrics()
-			a.changed()
-		}, "自动", "左侧", "右侧")
+	k.row("位置", "按住任务栏上的封面或歌词左右拖，可以停在任何一段空位里，靠近两头会贴住。自动：先放在应用图标左边，那里放不下就放到托盘旁边", func() {
+		sides, names := []string{"", "left", "right", "custom"}, []string{"自动", "左侧", "右侧", "自定义"}
+		k.choose("taskbar-lyrics-side", "任务栏歌词位置", func() string { return names[max(0, slices.Index(sides, s.TaskbarLyricsSide))] }, names,
+			func(i int) { a.setTaskbarSide(sides[i]) })
 	})
 }
 

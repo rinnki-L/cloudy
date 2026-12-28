@@ -562,6 +562,9 @@ func (a *app) load(r route) {
 	case pageUser:
 		if a.ownPage(r.ref) {
 			a.refreshLibrary(time.Now())
+			if a.myAlbumsErr != "" {
+				a.loadMyAlbums()
+			}
 		}
 		a.loadUser(r.ref)
 	case pagePodcast:
@@ -646,6 +649,7 @@ func (a *app) sidebar() {
 		}
 		return s.Pad(top, 14, 14, 14)
 	})).DragWindow().Children(func() {
+		a.sideLogo()
 		a.searchField()
 
 		// The scroll reaches into the sidebar's margin at the right, as far

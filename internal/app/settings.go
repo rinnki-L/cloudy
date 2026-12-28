@@ -87,6 +87,11 @@ type settings struct {
 	NpLight bool `json:"npLight"`
 	// GlowLevel is how strong that glow is, from 0 to 1.
 	GlowLevel float64 `json:"glowLevel"`
+	// GlassLook is which liquid glass is drawn, wherever it is: an id of
+	// glassLooks.
+	GlassLook string `json:"glassLook"`
+	// GlassTunes is how the listener has set the looks out, by id.
+	GlassTunes map[string]*glassTune `json:"glassTunes,omitempty"`
 	// GlassClear is how clear the glass of the player bar is, from 0 to 1,
 	// and GlassBend how far it bends what shows through.
 	GlassClear float64 `json:"glassClear"`
@@ -197,6 +202,10 @@ type settings struct {
 	Shortcuts map[string]string `json:"shortcuts,omitempty"`
 	// LyricScale is the size of lyrics, of their size as designed: 0 for 1.
 	LyricScale float64 `json:"lyricScale,omitempty"`
+	// LyricLineSpacing is how far apart Now Playing's lyric lines are set,
+	// of their spacing as designed: 0 for 1, from npLineSpacingMin to
+	// npLineSpacingMax.
+	LyricLineSpacing float64 `json:"lyricLineSpacing,omitempty"`
 	// LyricPerspective displays scrolling lyrics on an arc in Now Playing.
 	LyricPerspective bool `json:"lyricPerspective,omitempty"`
 	// LyricBlur blurs the lines of Now Playing's lyrics other than the one
@@ -233,9 +242,11 @@ type settings struct {
 	DeskY      int     `json:"deskY,omitempty"`
 	// TaskbarLyrics shows the line sung in the Windows taskbar's free room
 	// (#377), on TaskbarLyricsSide: "" where there is most room (left of a
-	// centered taskbar's Start button), "left" or "right" (by the tray).
+	// centered taskbar's Start button), "left", "right" (by the tray), or
+	// "custom", at TaskbarLyricsSpot, where they were dragged.
 	TaskbarLyrics     bool   `json:"taskbarLyrics,omitempty"`
 	TaskbarLyricsSide string `json:"taskbarLyricsSide,omitempty"`
+	TaskbarLyricsSpot tbSpot `json:"taskbarLyricsSpot,omitzero"`
 	// DeskWords lights the line sung word by word, as it is sung; off, the
 	// whole line is lit at once.
 	DeskWords bool `json:"deskWords"`
@@ -505,7 +516,7 @@ type settings struct {
 }
 
 func defaultSettings() settings {
-	return settings{UpdateChecks: true, BarSpin: true, GlobalKeys: true, NotchActivity: true, Quality: "exhigh", Appearance: "system", LiquidGlass: true, SidebarGlass: true, MainGlass: true, NpLight: true, GlowLevel: 0.5, GlassClear: 0.6, GlassBend: 0.3, GlassPanels: true, Volume: 0.8, Normalize: true, AppIcon: "dock-and-menubar", CacheMB: 2048, OtherCacheMB: 200, Captions: true, LyricTrans: true, LyricBlur: true, NpCalm: true, LyricBlurLevel: 0.5, MoreWords: true, LyricTilt: 0.5, LyricBounce: 0.5, DeskWords: true, DeskTrans: true, DeskNext: true}
+	return settings{UpdateChecks: true, BarSpin: true, GlobalKeys: true, NotchActivity: true, Quality: "exhigh", Appearance: "system", LiquidGlass: true, SidebarGlass: true, MainGlass: true, NpLight: true, GlowLevel: 0.5, GlassLook: "clear", GlassClear: 0.6, GlassBend: 0.3, GlassPanels: true, Volume: 0.8, Normalize: true, AppIcon: "dock-and-menubar", CacheMB: 2048, OtherCacheMB: 200, Captions: true, LyricTrans: true, LyricBlur: true, NpCalm: true, LyricBlurLevel: 0.5, LyricLineSpacing: 1, MoreWords: true, LyricTilt: 0.5, LyricBounce: 0.5, DeskWords: true, DeskTrans: true, DeskNext: true}
 }
 
 func (s settings) playerGlass() bool {
